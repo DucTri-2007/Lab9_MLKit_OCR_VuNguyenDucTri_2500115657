@@ -21,7 +21,7 @@ class OcrViewModel : ViewModel() {
 
     companion object {
         private const val TAG = "OcrViewModel"
-        const val STABLE_FRAMES_REQUIRED = 3
+        const val STABLE_FRAMES_REQUIRED = 1
         const val THROTTLE_INTERVAL_MS = 1000L
     }
 
