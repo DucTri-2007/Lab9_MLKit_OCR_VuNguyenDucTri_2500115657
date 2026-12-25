@@ -79,7 +79,8 @@ class OcrViewModel : ViewModel() {
         resetCandidate()
     }
 
-    private fun onTextRecognized(text: String) {
+    private fun onTextRecognized(rawText: String) {
+        val text = rawText.trim()
         if (singleScanRequested) {
             singleScanRequested = false
             _isPaused.value = true
@@ -88,15 +89,47 @@ class OcrViewModel : ViewModel() {
             return
         }
         if (_isPaused.value) return
-        if (text == candidateText) {
+        if (text.isEmpty()) {
+            resetCandidate()
+            return
+        }
+
+        val currentCandidate = candidateText
+        if (currentCandidate != null && isSimilarText(text, currentCandidate)) {
             if (candidateStreak < STABLE_FRAMES_REQUIRED) candidateStreak++
         } else {
             candidateText = text
             candidateStreak = 1
         }
-        if (candidateStreak >= STABLE_FRAMES_REQUIRED && text != _recognizedText.value) {
+        Log.d(TAG, "OCR len=${text.length}, streak=$candidateStreak")
+        if (candidateStreak >= STABLE_FRAMES_REQUIRED &&
+            !isSimilarText(text, _recognizedText.value)
+        ) {
             _recognizedText.value = text
         }
+    }
+
+    /**
+     * Cho phép sai khác nhỏ (~15%) giữa các khung liên tiếp do rung tay hoặc lấy nét,
+     * giúp văn bản vẫn chốt được sau STABLE_FRAMES_REQUIRED khung mà không bị nhấp nháy.
+     */
+    private fun isSimilarText(a: String, b: String): Boolean {
+        if (a == b) return true
+        if (a.isEmpty() || b.isEmpty()) return false
+        val maxLen = maxOf(a.length, b.length)
+        val minLen = minOf(a.length, b.length)
+        if (minLen * 100 / maxLen < 80) return false
+        val linesA = a.lines()
+        val linesB = b.lines()
+        val commonLines = linesA.count { line -> linesB.any { it == line } }
+        val maxLines = maxOf(linesA.size, linesB.size)
+        if (maxLines > 0 && commonLines * 100 / maxLines >= 70) return true
+        var matches = 0
+        val checkLen = minLen
+        for (i in 0 until checkLen) {
+            if (a[i] == b[i]) matches++
+        }
+        return matches * 100 / maxLen >= 80
     }
 
     private fun resetCandidate() {
