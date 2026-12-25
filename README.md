@@ -40,7 +40,7 @@ app/build.gradle.kts
 
 ## Yêu cầu môi trường
 
-- Android Gradle Plugin: `9.5.3`
+- Android Gradle Plugin: `9.4.1`
 - `compileSdk = 37`, `targetSdk = 37`, `minSdk = 24`
 - CameraX: `1.6.2` (`camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-view`)
 - ML Kit Text Recognition (bundled): `com.google.mlkit:text-recognition:16.0.1`
