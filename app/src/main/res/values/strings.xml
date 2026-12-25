@@ -2,6 +2,7 @@
     <string name="app_name">VLSC Smart OCR Scanner</string>
     <string name="btn_pause">Tạm dừng quét</string>
     <string name="btn_resume">Tiếp tục quét</string>
+    <string name="btn_single_scan">Quét 1 lần</string>
     <string name="btn_copy">Sao chép văn bản</string>
     <string name="ocr_placeholder">Đưa văn bản vào khung camera…</string>
     <string name="nothing_to_copy">Chưa có văn bản để sao chép</string>
