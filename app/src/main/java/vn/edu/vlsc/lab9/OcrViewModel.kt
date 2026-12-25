@@ -1,5 +1,6 @@
 package vn.edu.vlsc.lab9
 
+import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -10,14 +11,18 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Trạng thái quét OCR.
- * Thread confinement: mọi cập nhật đi qua main thread (callback của ML Kit chạy trên main thread).
- * Độ phức tạp mỗi khung: O(n) so sánh chuỗi, n là số ký tự (thường vài trăm đến vài nghìn).
+ * Phiên bản tối ưu: chỉ publish khi kết quả ổn định qua nhiều khung liên tiếp,
+ * kết hợp throttle 1000 ms và chế độ Quét 1 lần.
+ * Thread confinement: callback ML Kit chạy trên main thread, nên các biến candidate*
+ * không cần đồng bộ hóa thêm.
+ * Chi phí mỗi khung: O(n) so sánh chuỗi, O(1) bộ nhớ bổ sung (không lưu lịch sử khung).
  */
 class OcrViewModel : ViewModel() {
 
     companion object {
         private const val TAG = "OcrViewModel"
+        const val STABLE_FRAMES_REQUIRED = 3
+        const val THROTTLE_INTERVAL_MS = 1000L
     }
 
     private val repository = OcrRepository()
@@ -31,26 +36,79 @@ class OcrViewModel : ViewModel() {
     private val _errorEvents = MutableSharedFlow<Int>(extraBufferCapacity = 1)
     val errorEvents: SharedFlow<Int> = _errorEvents.asSharedFlow()
 
-    /** Tạo Analyzer gắn với ViewModel. Activity không nhìn thấy repository. */
+    private var candidateText: String? = null
+    private var candidateStreak = 0
+
+    @Volatile
+    private var lastAnalyzedAtMs = 0L
+
+    @Volatile
+    private var singleScanRequested = false
+
     fun createAnalyzer(): OcrAnalyzer = OcrAnalyzer(
         repository = repository,
-        shouldProcess = { !_isPaused.value },
+        shouldProcess = ::shouldAnalyzeFrame,
         onText = ::onTextRecognized,
         onError = ::onRecognitionError
     )
 
+    private fun shouldAnalyzeFrame(): Boolean {
+        if (singleScanRequested) {
+            lastAnalyzedAtMs = SystemClock.elapsedRealtime()
+            return true
+        }
+        if (_isPaused.value) return false
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastAnalyzedAtMs < THROTTLE_INTERVAL_MS) return false
+        lastAnalyzedAtMs = now
+        return true
+    }
+
     fun togglePause() {
-        _isPaused.value = !_isPaused.value
+        singleScanRequested = false
+        val nowPaused = !_isPaused.value
+        _isPaused.value = nowPaused
+        if (!nowPaused) {
+            resetCandidate()
+        }
+    }
+
+    fun requestSingleScan() {
+        singleScanRequested = true
+        _isPaused.value = false
+        resetCandidate()
     }
 
     private fun onTextRecognized(text: String) {
+        if (singleScanRequested) {
+            singleScanRequested = false
+            _isPaused.value = true
+            _recognizedText.value = text
+            resetCandidate()
+            return
+        }
         if (_isPaused.value) return
-        if (text != _recognizedText.value) {
+        if (text == candidateText) {
+            if (candidateStreak < STABLE_FRAMES_REQUIRED) candidateStreak++
+        } else {
+            candidateText = text
+            candidateStreak = 1
+        }
+        if (candidateStreak >= STABLE_FRAMES_REQUIRED && text != _recognizedText.value) {
             _recognizedText.value = text
         }
     }
 
+    private fun resetCandidate() {
+        candidateText = null
+        candidateStreak = 0
+    }
+
     private fun onRecognitionError(error: Exception) {
+        if (singleScanRequested) {
+            singleScanRequested = false
+            _isPaused.value = true
+        }
         Log.e(TAG, "ML Kit nhận diện thất bại", error)
         _errorEvents.tryEmit(R.string.error_ocr)
     }
