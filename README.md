@@ -13,7 +13,7 @@ Xây dựng đường ống xử lý khung hình thời gian thực `CameraX Ima
 ## Tính năng chính
 
 - **Quét chữ trực tiếp (Live OCR):** Hiển thị camera preview và nhận diện văn bản liên tục trên từng khung hình (`STRATEGY_KEEP_ONLY_LATEST`), độ phân giải phân tích `1920×1080`.
-- **Chống nhảy chữ:** Chỉ cập nhật kết quả lên `TextView` khi văn bản ổn định qua **3 khung hình liên tiếp** (`STABLE_FRAMES_REQUIRED = 3`).
+- **Chống nhảy chữ:** So khớp văn bản ổn định giữa các khung liên tiếp (`STABLE_FRAMES_REQUIRED = 1`, có hàm `isSimilarText()` hạn chế nhấp nháy UI khi rung tay).
 - **Throttle 1000 ms:** Bỏ qua khung hình nếu chưa đủ `1000 ms` kể từ lần phân tích trước để tiết kiệm CPU và pin.
 - **Quét 1 lần:** Xử lý đúng một khung hình tiếp theo rồi tự động tạm dừng để người dùng dễ đọc và sao chép.
 - **Tạm dừng / Tiếp tục & Sao chép:** Dừng/tiếp tục luồng phân tích và sao chép văn bản đã nhận diện vào Clipboard.
